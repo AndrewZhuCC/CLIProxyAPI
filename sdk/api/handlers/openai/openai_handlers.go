@@ -125,6 +125,13 @@ func (h *OpenAIAPIHandler) ChatCompletions(c *gin.Context) {
 		stream = gjson.GetBytes(rawJSON, "stream").Bool()
 	}
 
+	// Clients such as Nomi send image edit/generate as multimodal chat/completions.
+	// gpt-image-* only works on images APIs, so bridge when the model is an image model.
+	if shouldBridgeChatToImages(rawJSON) {
+		h.handleChatImagesBridge(c, rawJSON)
+		return
+	}
+
 	if stream {
 		h.handleStreamingResponse(c, rawJSON)
 	} else {
