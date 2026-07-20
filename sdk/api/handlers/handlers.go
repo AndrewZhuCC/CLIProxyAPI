@@ -54,6 +54,10 @@ type ErrorDetail struct {
 
 const idempotencyKeyMetadataKey = "idempotency_key"
 
+// RequestPathOverrideGinKey lets a handler override the inbound path used by
+// requestExecutionMetadata (needed when bridging chat → images endpoints).
+const RequestPathOverrideGinKey = "cli_proxy_request_path_override"
+
 const (
 	defaultStreamingKeepAliveSeconds = 0
 	defaultStreamingBootstrapRetries = 0
@@ -266,7 +270,14 @@ func requestExecutionMetadata(ctx context.Context) map[string]any {
 		if requestGinCtx, ok := ctx.Value("gin").(*gin.Context); ok && requestGinCtx != nil && requestGinCtx.Request != nil {
 			ginCtx = requestGinCtx
 			key = strings.TrimSpace(ginCtx.GetHeader("Idempotency-Key"))
-			requestPath = strings.TrimSpace(ginCtx.FullPath())
+			if override, exists := ginCtx.Get(RequestPathOverrideGinKey); exists {
+				if path, ok := override.(string); ok {
+					requestPath = strings.TrimSpace(path)
+				}
+			}
+			if requestPath == "" {
+				requestPath = strings.TrimSpace(ginCtx.FullPath())
+			}
 			if requestPath == "" && ginCtx.Request.URL != nil {
 				requestPath = strings.TrimSpace(ginCtx.Request.URL.Path)
 			}
